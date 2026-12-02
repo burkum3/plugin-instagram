@@ -1,0 +1,303 @@
+/* Instagram Feed Public Styles */
+
+.instagram-feed-container {
+    max-width: 1200px;
+    margin: 40px auto;
+    padding: 20px;
+}
+
+/* Carrusel a ancho completo */
+.instagram-feed-carousel {
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+/* Header del perfil */
+.instagram-feed-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 20px;
+    background: #f5f5f5;
+    margin-bottom: 30px;
+    border: 1px solid #ddd;
+}
+
+.instagram-profile-pic {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    border: 2px solid #ddd;
+    object-fit: cover;
+}
+
+.instagram-profile-info {
+    flex: 1;
+}
+
+.instagram-profile-name {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0 0 5px 0;
+}
+
+.instagram-profile-username {
+    font-size: 14px;
+    margin: 0;
+    color: #666;
+}
+
+/* Grid de posts */
+.instagram-feed-grid .instagram-feed-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    margin-top: 20px;
+}
+.instagram-post {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    background: #f0f0f0;
+    cursor: pointer;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.instagram-post:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+}
+
+.instagram-post img {
+    width: 100%;
+    height: 100% !important;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.3s ease;
+}
+
+.instagram-post:hover img {
+    transform: scale(1.05);
+}
+
+.instagram-post-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.instagram-post:hover .instagram-post-overlay {
+    opacity: 1;
+}
+
+.instagram-post-type {
+    color: #fff;
+    font-size: 40px;
+}
+
+/* Indicador de tipo de media */
+.instagram-media-icon {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 3px;
+    font-size: 12px;
+    font-weight: 600;
+    z-index: 2;
+}
+
+/* Error message */
+.instagram-feed-error {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 4px;
+    padding: 20px;
+    margin: 20px 0;
+    color: #856404;
+}
+
+.instagram-feed-error p {
+    margin: 0;
+    font-size: 14px;
+}
+
+/* Loading state */
+.instagram-feed-loading {
+    text-align: center;
+    padding: 60px 20px;
+    color: #666;
+}
+
+.instagram-feed-loading::after {
+    content: '';
+    display: inline-block;
+    width: 40px;
+    height: 40px;
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #333;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .instagram-feed-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+
+    .instagram-feed-header {
+        flex-direction: column;
+        text-align: center;
+        padding: 20px;
+    }
+
+    .instagram-profile-pic {
+        width: 50px;
+        height: 50px;
+    }
+
+    .instagram-profile-name {
+        font-size: 18px;
+    }
+
+    .instagram-profile-username {
+        font-size: 13px;
+    }
+}
+
+@media (max-width: 480px) {
+    .instagram-feed-container {
+        padding: 10px;
+    }
+
+    .instagram-feed-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+    }
+
+    .instagram-feed-header {
+        padding: 15px;
+    }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    .instagram-feed-header {
+        background: #2a2a2a;
+        border-color: #444;
+    }
+
+    .instagram-post {
+        background: #2a2a2a;
+    }
+
+    .instagram-profile-name {
+        color: #fff;
+    }
+
+    .instagram-profile-username {
+        color: #aaa;
+    }
+}
+
+/* ===== CAROUSEL MODE ===== */
+.instagram-feed-carousel .instagram-feed-grid {
+    display: flex;
+    overflow-x: hidden;
+    /* Ocultar scrollbar */
+    gap: 20px;
+    padding: 10px 0;
+    position: relative;
+}
+
+/* Ocultar scrollbars completamente */
+.instagram-feed-carousel .instagram-feed-grid::-webkit-scrollbar {
+    display: none;
+}
+
+.instagram-feed-carousel .instagram-feed-grid {
+    -ms-overflow-style: none;
+    /* IE and Edge */
+    scrollbar-width: none;
+    /* Firefox */
+}
+
+/* Wrapper para animación infinita */
+.instagram-carousel-track {
+    display: flex;
+    gap: 20px;
+    animation: scroll-carousel 30s linear infinite;
+    will-change: transform;
+}
+
+/* Pausar animación al hover */
+.instagram-feed-carousel:hover .instagram-carousel-track {
+    animation-play-state: paused;
+}
+
+/* Animación de desplazamiento */
+@keyframes scroll-carousel {
+    0% {
+        transform: translateX(0);
+    }
+
+    100% {
+        transform: translateX(-50%);
+    }
+}
+
+.instagram-feed-carousel .instagram-post {
+    flex: 0 0 300px;
+    min-width: 300px;
+    aspect-ratio: 1 / 1;
+}
+
+/* Responsive carousel */
+@media (max-width: 768px) {
+    .instagram-feed-carousel .instagram-post {
+        flex: 0 0 250px;
+        min-width: 250px;
+    }
+
+    .instagram-carousel-track {
+        animation-duration: 25s;
+    }
+}
+
+@media (max-width: 480px) {
+    .instagram-feed-carousel .instagram-post {
+        flex: 0 0 200px;
+        min-width: 200px;
+    }
+
+    .instagram-feed-carousel .instagram-feed-grid {
+        gap: 10px;
+    }
+
+    .instagram-carousel-track {
+        gap: 10px;
+        animation-duration: 20s;
+    }
+}
