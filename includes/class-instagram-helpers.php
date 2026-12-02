@@ -86,9 +86,10 @@ class Instagram_Feed_Helpers
      */
     public static function truncate_text($text, $length = 100)
     {
-        if (strlen($text) <= $length) {
+        // mb_: con strlen/substr se partían tildes y esc_attr() vaciaba el texto
+        if (mb_strlen($text) <= $length) {
             return $text;
         }
-        return substr($text, 0, $length) . '...';
+        return rtrim(mb_substr($text, 0, $length)) . '…';
     }
 }

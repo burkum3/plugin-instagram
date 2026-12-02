@@ -55,7 +55,7 @@ class Instagram_Feed_Public
     {
         // Atributos del shortcode
         $atts = shortcode_atts(array(
-            'limit' => 9,
+            'limit' => get_option('instagram_feed_limit', 9),
         ), $atts);
 
         // Verificar si hay token configurado

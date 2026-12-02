@@ -45,6 +45,7 @@ Una vez configurado el token, puedes mostrar el feed de Instagram en cualquier p
 
 ```
 [instagram_feed]
+[instagram_feed limit="6"]
 ```
 
 ### Ejemplos de uso:
@@ -62,31 +63,32 @@ Añade un widget de texto y pega el shortcode.
 
 ## 🎨 Diseño
 
-El plugin incluye un diseño moderno con:
+Dos estilos, a elegir en Instagram Feed > Diseño, y los dos en cuadrícula o carrusel:
 
-- **Gradiente de Instagram** en la cabecera (púrpura, rojo, naranja)
-- **Efectos glassmorphism** para un look premium
-- **Animaciones hover** en las imágenes
-- **Grid responsive** que se adapta a móvil, tablet y desktop
-- **Indicadores de tipo de media** (foto, video, álbum)
+- **Clásico:** cabecera en caja con el nombre de usuario; colores de fondo, borde y padding configurables.
+- **Moderno:** cabecera con foto de perfil, publicaciones, seguidores y botón Seguir; texto del post al pasar el ratón y botón «Ver más en Instagram».
+
+Los dos usan 3 columnas también en móvil y respetan la opción de «reducir movimiento» del sistema (el carrusel se detiene).
 
 ## ⚙️ Configuración
 
 ### Panel de Administración
 
-El plugin añade una página "Instagram Feed" en el menú de WordPress donde puedes:
+La página "Instagram Feed" del menú de WordPress tiene:
 
-- Configurar el token de Instagram
-- Probar la conexión con la API
-- Ver instrucciones de uso
-- Copiar el shortcode
+- **Estado:** cuenta conectada, última renovación del token, caducidad y botón para probar la conexión.
+- **Conexión:** cambiar el token (el guardado no se muestra completo).
+- **Diseño:** estilo, modo, número de posts, cabecera, colores y redondeo, con vista previa en vivo.
+- **Uso:** shortcodes para copiar.
 
 ### Caché
 
 El plugin utiliza el sistema de transients de WordPress para cachear:
 
-- **Información del perfil:** 1 hora
-- **Posts:** 30 minutos
+- **Información del perfil:** 6 horas
+- **Posts:** 2 horas (se guardan los 24 últimos; cada feed muestra los que necesita)
+
+Al guardar cambios en el panel se vacía la caché.
 
 Esto reduce las llamadas a la API y mejora el rendimiento.
 

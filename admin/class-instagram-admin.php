@@ -35,7 +35,39 @@ class Instagram_Feed_Admin
         add_action('admin_init', array($this, 'register_settings'));
         add_action('admin_enqueue_scripts', array($this, 'enqueue_styles'));
         add_action('wp_ajax_instagram_feed_test_connection', array($this, 'test_connection'));
+        add_action('wp_ajax_instagram_feed_preview', array($this, 'render_preview'));
         add_action('admin_notices', array($this, 'token_notice'));
+    }
+
+    /**
+     * Ajustes de diseño: nombre (sin prefijo) => array(valor por defecto, función de saneado).
+     * Los usan el registro, el guardado y la vista previa.
+     */
+    private function design_fields()
+    {
+        return array(
+            'style' => array('classic', array($this, 'sanitize_style')),
+            'display_mode' => array('grid', array($this, 'sanitize_display_mode')),
+            'limit' => array(9, array($this, 'sanitize_limit')),
+            'show_header' => array(true, 'rest_sanitize_boolean'),
+            'text_color' => array('#333333', 'sanitize_hex_color'),
+            'overlay_color' => array('#000000', 'sanitize_hex_color'),
+            'overlay_opacity' => array(0.8, array($this, 'sanitize_opacity')),
+            'border_radius' => array(8, array($this, 'sanitize_radius')),
+            'header_bg' => array('#f5f5f5', 'sanitize_hex_color'),
+            'header_border' => array('#dddddd', 'sanitize_hex_color'),
+            'header_padding' => array(20, array($this, 'sanitize_padding')),
+        );
+    }
+
+    /**
+     * Sanear un valor de diseño; si no es válido, el valor por defecto
+     */
+    private function sanitize_field($name, $raw)
+    {
+        list($default, $callback) = $this->design_fields()[$name];
+        $value = call_user_func($callback, is_string($raw) ? wp_unslash($raw) : $raw);
+        return (null === $value || '' === $value) ? $default : $value;
     }
 
     /**
@@ -69,95 +101,12 @@ class Instagram_Feed_Admin
             )
         );
 
-        register_setting(
-            'instagram_feed_settings',
-            'instagram_feed_border_radius',
-            array(
-                'type' => 'integer',
-                'sanitize_callback' => 'absint',
-                'default' => 8
-            )
-        );
-
-        register_setting(
-            'instagram_feed_settings',
-            'instagram_feed_overlay_color',
-            array(
-                'type' => 'string',
-                'sanitize_callback' => 'sanitize_hex_color',
-                'default' => '#000000'
-            )
-        );
-
-        register_setting(
-            'instagram_feed_settings',
-            'instagram_feed_overlay_opacity',
-            array(
-                'type' => 'number',
-                'sanitize_callback' => array($this, 'sanitize_opacity'),
-                'default' => 0.8
-            )
-        );
-
-        register_setting(
-            'instagram_feed_settings',
-            'instagram_feed_header_bg',
-            array(
-                'type' => 'string',
-                'sanitize_callback' => 'sanitize_hex_color',
-                'default' => '#f5f5f5'
-            )
-        );
-
-        register_setting(
-            'instagram_feed_settings',
-            'instagram_feed_header_border',
-            array(
-                'type' => 'string',
-                'sanitize_callback' => 'sanitize_hex_color',
-                'default' => '#dddddd'
-            )
-        );
-
-        register_setting(
-            'instagram_feed_settings',
-            'instagram_feed_header_padding',
-            array(
-                'type' => 'integer',
-                'sanitize_callback' => 'absint',
-                'default' => 20
-            )
-        );
-
-        register_setting(
-            'instagram_feed_settings',
-            'instagram_feed_text_color',
-            array(
-                'type' => 'string',
-                'sanitize_callback' => 'sanitize_hex_color',
-                'default' => '#333333'
-            )
-        );
-
-        register_setting(
-            'instagram_feed_settings',
-            'instagram_feed_display_mode',
-            array(
-                'type' => 'string',
-                'sanitize_callback' => array($this, 'sanitize_display_mode'),
-                'default' => 'grid'
-            )
-        );
-        
-        register_setting(
-            'instagram_feed_settings',
-            'instagram_feed_show_header',
-            array(
-                'type' => 'boolean',
-                'sanitize_callback' => 'rest_sanitize_boolean',
-                'default' => true
-            )
-        );
+        foreach ($this->design_fields() as $name => $field) {
+            register_setting('instagram_feed_settings', 'instagram_feed_' . $name, array(
+                'sanitize_callback' => $field[1],
+                'default' => $field[0],
+            ));
+        }
     }
 
     /**
@@ -166,7 +115,15 @@ class Instagram_Feed_Admin
     public function sanitize_display_mode($value)
     {
         $allowed = array('grid', 'carousel');
-        return in_array($value, $allowed) ? $value : 'grid';
+        return in_array($value, $allowed, true) ? $value : 'grid';
+    }
+
+    /**
+     * Sanitizar estilo visual
+     */
+    public function sanitize_style($value)
+    {
+        return in_array($value, array('classic', 'modern'), true) ? $value : 'classic';
     }
 
     /**
@@ -179,7 +136,31 @@ class Instagram_Feed_Admin
     }
 
     /**
-     * Cargar estilos
+     * Número de posts (1 - máximo que se cachea)
+     */
+    public function sanitize_limit($value)
+    {
+        return max(1, min(Instagram_Feed_API::MAX_POSTS, absint($value)));
+    }
+
+    /**
+     * Redondeo de esquinas (0-50 px)
+     */
+    public function sanitize_radius($value)
+    {
+        return min(50, absint($value));
+    }
+
+    /**
+     * Padding de cabecera (0-100 px)
+     */
+    public function sanitize_padding($value)
+    {
+        return min(100, absint($value));
+    }
+
+    /**
+     * Cargar estilos y script del panel
      */
     public function enqueue_styles($hook)
     {
@@ -194,8 +175,118 @@ class Instagram_Feed_Admin
             INSTAGRAM_FEED_VERSION
         );
 
-        // Cargar jQuery para AJAX
-        wp_enqueue_script('jquery');
+        wp_enqueue_script(
+            'instagram-feed-admin',
+            INSTAGRAM_FEED_PLUGIN_URL . 'admin/js/instagram-admin.js',
+            array(),
+            INSTAGRAM_FEED_VERSION,
+            true
+        );
+    }
+
+    /**
+     * Guardar el formulario
+     */
+    private function save_settings()
+    {
+        check_admin_referer('instagram_feed_settings');
+
+        // Campo vacío = mantener el token actual (el panel ya no lo muestra)
+        $token = isset($_POST['instagram_feed_token']) ? Instagram_Feed_Helpers::sanitize_token(wp_unslash($_POST['instagram_feed_token'])) : '';
+        if ('' !== $token) {
+            update_option('instagram_feed_token', $token);
+        }
+
+        foreach ($this->design_fields() as $name => $field) {
+            $key = 'instagram_feed_' . $name;
+            if ('show_header' === $name) {
+                $value = isset($_POST[$key]);
+            } else {
+                $value = $this->sanitize_field($name, isset($_POST[$key]) ? $_POST[$key] : $field[0]);
+            }
+            update_option($key, $value);
+        }
+
+        Instagram_Feed_API::clear_cache();
+    }
+
+    /**
+     * Valor guardado de un ajuste de diseño
+     */
+    private function get_field($name)
+    {
+        return get_option('instagram_feed_' . $name, $this->design_fields()[$name][0]);
+    }
+
+    /**
+     * Tarjeta de estado de la conexión
+     */
+    private function render_status($token)
+    {
+        $error = get_option('instagram_feed_token_error', '');
+        $profile = null;
+
+        if ('' === $token) {
+            $state = 'off';
+            $title = 'Sin conectar';
+            $lines = array('Pega el token de la cuenta de Instagram en la pestaña Conexión.');
+        } elseif ('' !== $error) {
+            $state = 'error';
+            $title = 'El token no funciona';
+            $lines = array($error);
+        } else {
+            $profile = (new Instagram_Feed_API($token))->get_profile_info();
+            if (is_wp_error($profile)) {
+                $state = 'error';
+                $title = 'No se pudo conectar con Instagram';
+                $lines = array($profile->get_error_message());
+                $profile = null;
+            } else {
+                $state = 'ok';
+                $title = 'Conectado como @' . $profile['username'];
+                $lines = array();
+            }
+        }
+
+        if ('' !== $token) {
+            $date_format = get_option('date_format');
+            $expires = (int) get_option('instagram_feed_token_expires', 0);
+            $refreshed = (int) get_option('instagram_feed_token_refreshed', 0);
+            $last_check = (int) get_option('instagram_feed_last_check', 0);
+
+            $renewal = array();
+            if ('error' !== $state) {
+                $renewal[] = $expires
+                    ? sprintf('Token renovado automáticamente el %s · caduca el %s', date_i18n($date_format, $refreshed ?: time()), date_i18n($date_format, $expires))
+                    : 'La renovación automática empieza cuando el token tiene más de 24 h';
+            }
+            if ($last_check) {
+                $renewal[] = sprintf('última comprobación hace %s', human_time_diff($last_check));
+            }
+            if ($renewal) {
+                $lines[] = ucfirst(implode(' · ', $renewal));
+            }
+        }
+        ?>
+        <div class="igf-status igf-status-<?php echo esc_attr($state); ?>">
+            <?php if ($profile && !empty($profile['profile_picture_url'])): ?>
+                <img class="igf-status-pic" src="<?php echo esc_url($profile['profile_picture_url']); ?>" alt="" width="44" height="44" />
+            <?php else: ?>
+                <span class="igf-status-pic dashicons dashicons-instagram" aria-hidden="true"></span>
+            <?php endif; ?>
+            <div class="igf-status-text">
+                <strong><?php echo esc_html($title); ?></strong>
+                <?php foreach ($lines as $line): ?>
+                    <span><?php echo esc_html($line); ?></span>
+                <?php endforeach; ?>
+            </div>
+            <?php if ('' !== $token): ?>
+                <button type="button" class="button" id="igf-test-connection"
+                    data-nonce="<?php echo esc_attr(wp_create_nonce('instagram_feed_test_connection')); ?>">Probar conexión</button>
+            <?php endif; ?>
+        </div>
+        <div id="igf-connection-result" aria-live="polite"></div>
+        <?php
     }
 
     /**
@@ -203,304 +294,244 @@ class Instagram_Feed_Admin
      */
     public function render_admin_page()
     {
-        // Verificar permisos
         if (!current_user_can('manage_options')) {
             return;
         }
 
-        // Guardar configuración
         if (isset($_POST['instagram_feed_save'])) {
-            check_admin_referer('instagram_feed_settings');
-
-            $token = isset($_POST['instagram_feed_token']) ? $_POST['instagram_feed_token'] : '';
-            $token = Instagram_Feed_Helpers::sanitize_token($token);
-            update_option('instagram_feed_token', $token);
-
-            $border_radius = isset($_POST['instagram_feed_border_radius']) ? absint($_POST['instagram_feed_border_radius']) : 8;
-            update_option('instagram_feed_border_radius', $border_radius);
-
-            $overlay_color = isset($_POST['instagram_feed_overlay_color']) ? sanitize_hex_color($_POST['instagram_feed_overlay_color']) : '#000000';
-            update_option('instagram_feed_overlay_color', $overlay_color);
-
-            $overlay_opacity = isset($_POST['instagram_feed_overlay_opacity']) ? floatval($_POST['instagram_feed_overlay_opacity']) : 0.8;
-            $overlay_opacity = max(0, min(1, $overlay_opacity));
-            update_option('instagram_feed_overlay_opacity', $overlay_opacity);
-
-            $header_bg = isset($_POST['instagram_feed_header_bg']) ? sanitize_hex_color($_POST['instagram_feed_header_bg']) : '#f5f5f5';
-            update_option('instagram_feed_header_bg', $header_bg);
-
-            $header_border = isset($_POST['instagram_feed_header_border']) ? sanitize_hex_color($_POST['instagram_feed_header_border']) : '#dddddd';
-            update_option('instagram_feed_header_border', $header_border);
-
-            $header_padding = isset($_POST['instagram_feed_header_padding']) ? absint($_POST['instagram_feed_header_padding']) : 20;
-            update_option('instagram_feed_header_padding', $header_padding);
-
-            $text_color = isset($_POST['instagram_feed_text_color']) ? sanitize_hex_color($_POST['instagram_feed_text_color']) : '#333333';
-            update_option('instagram_feed_text_color', $text_color);
-
-            $display_mode = isset($_POST['instagram_feed_display_mode']) ? $_POST['instagram_feed_display_mode'] : 'grid';
-            $display_mode = in_array($display_mode, array('grid', 'carousel')) ? $display_mode : 'grid';
-            update_option('instagram_feed_display_mode', $display_mode);
-
-            $show_header = isset($_POST['instagram_feed_show_header']) ? true : false;
-            update_option('instagram_feed_show_header', $show_header);
-
-            // Limpiar caché
-            Instagram_Feed_API::clear_cache();
-
-            echo '<div class="notice notice-success is-dismissible"><p>Configuración guardada correctamente.</p></div>';
+            $this->save_settings();
+            echo '<div class="notice notice-success is-dismissible"><p>Cambios guardados.</p></div>';
         }
 
         $token = get_option('instagram_feed_token', '');
-        $border_radius = get_option('instagram_feed_border_radius', 8);
-        $overlay_color = get_option('instagram_feed_overlay_color', '#000000');
-        $overlay_opacity = get_option('instagram_feed_overlay_opacity', 0.8);
-        $header_bg = get_option('instagram_feed_header_bg', '#f5f5f5');
-        $header_border = get_option('instagram_feed_header_border', '#dddddd');
-        $header_padding = get_option('instagram_feed_header_padding', 20);
-        $text_color = get_option('instagram_feed_text_color', '#333333');
-        $display_mode = get_option('instagram_feed_display_mode', 'grid');
-        $show_header = get_option('instagram_feed_show_header', true);
-
+        $f = array();
+        foreach (array_keys($this->design_fields()) as $name) {
+            $f[$name] = $this->get_field($name);
+        }
+        $token_hint = strlen($token) > 12 ? substr($token, 0, 4) . '…' . substr($token, -4) : '';
+        $preview_url = add_query_arg(array(
+            'action' => 'instagram_feed_preview',
+            'nonce' => wp_create_nonce('instagram_feed_preview'),
+        ), admin_url('admin-ajax.php'));
         ?>
-        <div class="wrap instagram-feed-admin">
-            <h1><?php echo esc_html(get_admin_page_title()); ?></h1>
+        <div class="wrap igf-admin">
+            <h1>Instagram Feed</h1>
 
-            <div class="instagram-feed-container">
-                <div class="instagram-feed-main">
-                    <div class="card">
-                        <h2>Configuración del Token de Instagram</h2>
+            <?php $this->render_status($token); ?>
 
-                        <form method="post" action="">
-                            <?php wp_nonce_field('instagram_feed_settings'); ?>
+            <form method="post" action="" id="igf-form">
+                <?php wp_nonce_field('instagram_feed_settings'); ?>
 
-                            <table class="form-table">
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_token">Token de Acceso</label>
-                                    </th>
-                                    <td>
-                                        <input type="text" id="instagram_feed_token" name="instagram_feed_token"
-                                            value="<?php echo esc_attr($token); ?>" class="regular-text"
-                                            placeholder="Pega aquí tu token de Instagram" />
-                                        <p class="description">
-                                            Introduce tu token de acceso de Instagram Graph API.
-                                        </p>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_border_radius">Bordes Redondeados (px)</label>
-                                    </th>
-                                    <td>
-                                        <input type="number" id="instagram_feed_border_radius"
-                                            name="instagram_feed_border_radius" value="<?php echo esc_attr($border_radius); ?>"
-                                            class="small-text" min="0" max="50" />
-                                        <p class="description">
-                                            Píxeles de redondeo para las esquinas de las imágenes (0-50).
-                                        </p>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_overlay_color">Color del Overlay</label>
-                                    </th>
-                                    <td>
-                                        <input type="color" id="instagram_feed_overlay_color"
-                                            name="instagram_feed_overlay_color"
-                                            value="<?php echo esc_attr($overlay_color); ?>" />
-                                        <p class="description">
-                                            Color de la capa que aparece al pasar el ratón sobre las imágenes.
-                                        </p>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_overlay_opacity">Opacidad del Overlay</label>
-                                    </th>
-                                    <td>
-                                        <input type="number" id="instagram_feed_overlay_opacity"
-                                            name="instagram_feed_overlay_opacity"
-                                            value="<?php echo esc_attr($overlay_opacity); ?>" class="small-text" min="0" max="1"
-                                            step="0.1" />
-                                        <p class="description">
-                                            Opacidad del overlay (0 = transparente, 1 = opaco).
-                                        </p>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_header_bg">Color de Fondo de Cabecera</label>
-                                    </th>
-                                    <td>
-                                        <input type="color" id="instagram_feed_header_bg" name="instagram_feed_header_bg"
-                                            value="<?php echo esc_attr($header_bg); ?>" />
-                                        <p class="description">
-                                            Color de fondo de la cabecera del feed.
-                                        </p>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_header_border">Color del Borde de Cabecera</label>
-                                    </th>
-                                    <td>
-                                        <input type="color" id="instagram_feed_header_border"
-                                            name="instagram_feed_header_border"
-                                            value="<?php echo esc_attr($header_border); ?>" />
-                                        <p class="description">
-                                            Color del borde de la cabecera.
-                                        </p>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_header_padding">Padding de Cabecera (px)</label>
-                                    </th>
-                                    <td>
-                                        <input type="number" id="instagram_feed_header_padding"
-                                            name="instagram_feed_header_padding"
-                                            value="<?php echo esc_attr($header_padding); ?>" class="small-text" min="0"
-                                            max="100" />
-                                        <p class="description">
-                                            Espacio interno de la cabecera en píxeles (0-100).
-                                        </p>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_text_color">Color del Texto</label>
-                                    </th>
-                                    <td>
-                                        <input type="color" id="instagram_feed_text_color" name="instagram_feed_text_color"
-                                            value="<?php echo esc_attr($text_color); ?>" />
-                                        <p class="description">
-                                            Color del nombre de usuario y handle en la cabecera.
-                                        </p>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_display_mode">Modo de Visualización</label>
-                                    </th>
-                                    <td>
-                                        <select id="instagram_feed_display_mode" name="instagram_feed_display_mode">
-                                            <option value="grid" <?php selected($display_mode, 'grid'); ?>>Cuadrícula (Grid)
-                                            </option>
-                                            <option value="carousel" <?php selected($display_mode, 'carousel'); ?>>Carrusel
-                                            </option>
-                                        </select>
-                                        <p class="description">
-                                            Elige cómo mostrar las imágenes: en cuadrícula o en carrusel con desplazamiento
-                                            horizontal.
-                                        </p>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th scope="row">
-                                        <label for="instagram_feed_show_header">Mostrar Cabecera</label>
-                                    </th>
-                                    <td>
-                                        <label>
-                                            <input type="checkbox" id="instagram_feed_show_header" name="instagram_feed_show_header"
-                                                value="1" <?php checked($show_header, true); ?> />
-                                            Mostrar nombre de usuario y cabecera del feed
-                                        </label>
-                                        <p class="description">
-                                            Desactiva esta opción para ocultar la cabecera y mostrar solo las imágenes.
-                                        </p>
-                                    </td>
-                                </tr>
-                            </table>
+                <nav class="igf-tabs" role="tablist" aria-label="Secciones de ajustes">
+                    <button type="button" role="tab" id="igf-tab-conexion" aria-controls="igf-panel-conexion" aria-selected="false">Conexión</button>
+                    <button type="button" role="tab" id="igf-tab-diseno" aria-controls="igf-panel-diseno" aria-selected="true">Diseño</button>
+                    <button type="button" role="tab" id="igf-tab-uso" aria-controls="igf-panel-uso" aria-selected="false">Uso</button>
+                </nav>
 
-                            <p class="submit">
-                                <input type="submit" name="instagram_feed_save" class="button button-primary"
-                                    value="Guardar Configuración" />
-
-                                <?php if (!empty($token)): ?>
-                                    <button type="button" id="test-connection-btn" class="button button-secondary">
-                                        Probar Conexión
-                                    </button>
-                                <?php endif; ?>
+                <!-- Conexión -->
+                <section class="igf-panel" role="tabpanel" id="igf-panel-conexion" aria-labelledby="igf-tab-conexion" hidden>
+                    <div class="igf-columns">
+                        <div>
+                            <h2>Token de acceso</h2>
+                            <?php if ('' !== $token): ?>
+                                <p class="igf-token-current">
+                                    Token guardado: <code><?php echo esc_html($token_hint); ?></code>
+                                    <button type="button" class="button-link" id="igf-change-token" aria-expanded="false" aria-controls="igf-token-field">Cambiar token</button>
+                                </p>
+                            <?php endif; ?>
+                            <p id="igf-token-field" <?php echo '' !== $token ? 'hidden' : ''; ?>>
+                                <label for="instagram_feed_token" class="igf-label">Nuevo token</label>
+                                <input type="password" id="instagram_feed_token" name="instagram_feed_token" class="large-text"
+                                    autocomplete="off" spellcheck="false" placeholder="IGAA…" />
+                                <span class="description">Pega el token que te envían los propietarios de la cuenta. Si lo dejas vacío, se mantiene el actual.</span>
                             </p>
-                        </form>
-
-                        <div id="connection-result"></div>
+                        </div>
+                        <aside class="igf-help">
+                            <h3>Cómo conseguir el token</h3>
+                            <ol>
+                                <li>En <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">Meta for Developers</a>, crea una app y añade el producto <strong>Instagram</strong>.</li>
+                                <li>En la configuración de la API con inicio de sesión de Instagram, añade la cuenta y genera su token.</li>
+                                <li>La cuenta debe ser profesional (empresa o creador).</li>
+                                <li>Pega el token aquí. Empieza por <code>IG</code>.</li>
+                            </ol>
+                            <p>El plugin renueva el token solo cada día. Si deja de funcionar, verás un aviso en el escritorio y llegará un email a <?php echo esc_html(get_option('admin_email')); ?>.</p>
+                        </aside>
                     </div>
+                </section>
 
-                    <div class="card">
-                        <h2>Uso del Shortcode</h2>
-                        <p>Para mostrar el feed de Instagram en tu sitio, usa el siguiente shortcode:</p>
-                        <code class="shortcode-example">[instagram_feed]</code>
-                        <p class="description">
-                            Puedes insertar este shortcode en cualquier página, entrada o widget de texto.
-                        </p>
-                    </div>
-                </div>
+                <!-- Diseño -->
+                <section class="igf-panel" role="tabpanel" id="igf-panel-diseno" aria-labelledby="igf-tab-diseno">
+                    <div class="igf-columns">
+                        <div class="igf-design">
+                            <fieldset>
+                                <legend class="igf-label">Estilo</legend>
+                                <div class="igf-choices">
+                                    <label class="igf-choice">
+                                        <input type="radio" name="instagram_feed_style" value="classic" <?php checked($f['style'], 'classic'); ?> />
+                                        <span class="igf-thumb igf-thumb-classic" aria-hidden="true"><i></i><b></b></span>
+                                        <span class="igf-choice-name">Clásico</span>
+                                        <span class="igf-choice-desc">Cabecera en caja con el usuario</span>
+                                    </label>
+                                    <label class="igf-choice">
+                                        <input type="radio" name="instagram_feed_style" value="modern" <?php checked($f['style'], 'modern'); ?> />
+                                        <span class="igf-thumb igf-thumb-modern" aria-hidden="true"><i></i><b></b></span>
+                                        <span class="igf-choice-name">Moderno</span>
+                                        <span class="igf-choice-desc">Foto, seguidores y botón Seguir</span>
+                                    </label>
+                                </div>
+                            </fieldset>
 
-                <div class="instagram-feed-sidebar">
-                    <div class="card">
-                        <h3>📱 Cómo obtener tu Token</h3>
-                        <ol>
-                            <li>Ve a <a href="https://developers.facebook.com/" target="_blank">Facebook Developers</a></li>
-                            <li>Crea una aplicación de Facebook</li>
-                            <li>Añade el producto "Instagram Graph API"</li>
-                            <li>Genera un token de acceso de usuario</li>
-                            <li>Copia y pega el token aquí</li>
-                        </ol>
-                        <p class="description">
-                            <strong>Nota:</strong> Los tokens tienen una duración de 60 días. Deberás renovarlo periódicamente.
-                        </p>
-                    </div>
+                            <fieldset>
+                                <legend class="igf-label">Modo</legend>
+                                <div class="igf-choices">
+                                    <label class="igf-choice">
+                                        <input type="radio" name="instagram_feed_display_mode" value="grid" <?php checked($f['display_mode'], 'grid'); ?> />
+                                        <span class="dashicons dashicons-grid-view" aria-hidden="true"></span>
+                                        <span class="igf-choice-name">Cuadrícula</span>
+                                    </label>
+                                    <label class="igf-choice">
+                                        <input type="radio" name="instagram_feed_display_mode" value="carousel" <?php checked($f['display_mode'], 'carousel'); ?> />
+                                        <span class="dashicons dashicons-leftright" aria-hidden="true"></span>
+                                        <span class="igf-choice-name">Carrusel</span>
+                                    </label>
+                                </div>
+                            </fieldset>
 
-                    <div class="card">
-                        <h3>ℹ️ Información</h3>
-                        <ul>
-                            <li><strong>Versión:</strong> <?php echo INSTAGRAM_FEED_VERSION; ?></li>
-                            <li><strong>Posts mostrados:</strong> 9 últimos</li>
-                            <li><strong>Caché:</strong> 30 minutos</li>
-                        </ul>
+                            <h3 class="igf-group">Publicaciones</h3>
+                            <div class="igf-row">
+                                <label for="instagram_feed_limit">Número de posts</label>
+                                <input type="number" id="instagram_feed_limit" name="instagram_feed_limit" class="small-text"
+                                    min="1" max="<?php echo esc_attr(Instagram_Feed_API::MAX_POSTS); ?>" value="<?php echo esc_attr($f['limit']); ?>" />
+                            </div>
+                            <div class="igf-row">
+                                <label for="instagram_feed_show_header">Mostrar cabecera</label>
+                                <input type="checkbox" class="igf-switch" id="instagram_feed_show_header" name="instagram_feed_show_header"
+                                    value="1" <?php checked((bool) $f['show_header']); ?> />
+                            </div>
+
+                            <h3 class="igf-group">Colores y forma</h3>
+                            <div class="igf-row">
+                                <label for="instagram_feed_text_color">Texto de la cabecera</label>
+                                <input type="color" id="instagram_feed_text_color" name="instagram_feed_text_color" value="<?php echo esc_attr($f['text_color']); ?>" />
+                            </div>
+                            <div class="igf-row">
+                                <label for="instagram_feed_overlay_color">Capa al pasar el ratón</label>
+                                <span class="igf-inline">
+                                    <input type="color" id="instagram_feed_overlay_color" name="instagram_feed_overlay_color" value="<?php echo esc_attr($f['overlay_color']); ?>" />
+                                    <input type="range" id="instagram_feed_overlay_opacity" name="instagram_feed_overlay_opacity" min="0" max="1" step="0.05"
+                                        value="<?php echo esc_attr($f['overlay_opacity']); ?>" aria-label="Opacidad de la capa" />
+                                    <output for="instagram_feed_overlay_opacity" data-suffix=" %" data-percent="1"></output>
+                                </span>
+                            </div>
+                            <div class="igf-row">
+                                <label for="instagram_feed_border_radius">Redondeo de esquinas</label>
+                                <span class="igf-inline">
+                                    <input type="range" id="instagram_feed_border_radius" name="instagram_feed_border_radius" min="0" max="50" step="1" value="<?php echo esc_attr($f['border_radius']); ?>" />
+                                    <output for="instagram_feed_border_radius" data-suffix=" px"></output>
+                                </span>
+                            </div>
+
+                            <div class="igf-classic-only">
+                                <h3 class="igf-group">Cabecera (estilo clásico)</h3>
+                                <div class="igf-row">
+                                    <label for="instagram_feed_header_bg">Fondo</label>
+                                    <input type="color" id="instagram_feed_header_bg" name="instagram_feed_header_bg" value="<?php echo esc_attr($f['header_bg']); ?>" />
+                                </div>
+                                <div class="igf-row">
+                                    <label for="instagram_feed_header_border">Borde</label>
+                                    <input type="color" id="instagram_feed_header_border" name="instagram_feed_header_border" value="<?php echo esc_attr($f['header_border']); ?>" />
+                                </div>
+                                <div class="igf-row">
+                                    <label for="instagram_feed_header_padding">Espacio interior</label>
+                                    <span class="igf-inline">
+                                        <input type="range" id="instagram_feed_header_padding" name="instagram_feed_header_padding" min="0" max="100" step="1" value="<?php echo esc_attr($f['header_padding']); ?>" />
+                                        <output for="instagram_feed_header_padding" data-suffix=" px"></output>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="igf-preview">
+                            <div class="igf-preview-head">
+                                <span class="igf-label">Vista previa</span>
+                                <span class="description">Cambia al momento; guarda para aplicarlo en la web.</span>
+                            </div>
+                            <iframe id="igf-preview-frame" title="Vista previa del feed" data-src="<?php echo esc_url($preview_url); ?>"></iframe>
+                        </div>
                     </div>
-                </div>
-            </div>
+                </section>
+
+                <!-- Uso -->
+                <section class="igf-panel" role="tabpanel" id="igf-panel-uso" aria-labelledby="igf-tab-uso" hidden>
+                    <h2>Mostrar el feed</h2>
+                    <p>Pega este shortcode en cualquier página o entrada. En Elementor, usa el widget <strong>Shortcode</strong>.</p>
+                    <div class="igf-shortcode">
+                        <code id="igf-shortcode">[instagram_feed]</code>
+                        <button type="button" class="button" data-copy="igf-shortcode">Copiar</button>
+                    </div>
+                    <p>Para mostrar otro número de posts en un sitio concreto:</p>
+                    <div class="igf-shortcode">
+                        <code id="igf-shortcode-limit">[instagram_feed limit="6"]</code>
+                        <button type="button" class="button" data-copy="igf-shortcode-limit">Copiar</button>
+                    </div>
+                    <h3>Información</h3>
+                    <ul class="igf-info">
+                        <li>Versión <?php echo esc_html(INSTAGRAM_FEED_VERSION); ?></li>
+                        <li>Las publicaciones se actualizan cada 2 horas y el perfil cada 6 horas. Al guardar cambios se actualizan al momento.</li>
+                        <li>Máximo <?php echo esc_html(Instagram_Feed_API::MAX_POSTS); ?> posts por feed.</li>
+                    </ul>
+                </section>
+
+                <p class="submit igf-submit">
+                    <input type="submit" name="instagram_feed_save" class="button button-primary" value="Guardar cambios" />
+                </p>
+            </form>
         </div>
-
-        <script>
-            jQuery(document).ready(function ($) {
-                $('#test-connection-btn').on('click', function (e) {
-                    e.preventDefault();
-
-                    var $btn = $(this);
-                    var $result = $('#connection-result');
-
-                    $btn.prop('disabled', true).text('Probando...');
-                    $result.html('');
-
-                    $.ajax({
-                        url: ajaxurl,
-                        type: 'POST',
-                        data: {
-                            action: 'instagram_feed_test_connection',
-                            nonce: '<?php echo wp_create_nonce('instagram_feed_test_connection'); ?>'
-                        },
-                        success: function (response) {
-                            if (response.success) {
-                                $result.html('<div class="notice notice-success"><p><strong>✓ Conexión exitosa!</strong><br>' + response.data.message + '</p></div>');
-                            } else {
-                                $result.html('<div class="notice notice-error"><p><strong>✗ Error de conexión</strong><br>' + response.data.message + '</p></div>');
-                            }
-                        },
-                        error: function () {
-                            $result.html('<div class="notice notice-error"><p>Error al probar la conexión.</p></div>');
-                        },
-                        complete: function () {
-                            $btn.prop('disabled', false).text('Probar Conexión');
-                        }
-                    });
-                });
-            });
-        </script>
         <?php
+    }
+
+    /**
+     * Vista previa del feed (iframe) con los ajustes del formulario sin guardar
+     */
+    public function render_preview()
+    {
+        check_ajax_referer('instagram_feed_preview', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_die('', '', 403);
+        }
+
+        foreach ($this->design_fields() as $name => $field) {
+            if (!isset($_GET[$name])) {
+                continue;
+            }
+            // 0 en vez de false: pre_option ignora false
+            $value = 'show_header' === $name ? (int) !empty($_GET[$name]) : $this->sanitize_field($name, $_GET[$name]);
+            add_filter('pre_option_instagram_feed_' . $name, function () use ($value) {
+                return $value;
+            });
+        }
+
+        $limit = $this->get_field('limit');
+        ?>
+        <!doctype html>
+        <html lang="es">
+        <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <link rel="stylesheet" href="<?php echo esc_url(INSTAGRAM_FEED_PLUGIN_URL . 'public/css/instagram-feed.css?ver=' . INSTAGRAM_FEED_VERSION); ?>">
+            <style>
+                body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #333; background: #fff; }
+                .instagram-feed-container { margin: 0 auto; }
+                a { color: inherit; }
+            </style>
+            <base target="_blank">
+        </head>
+        <body>
+            <?php echo Instagram_Feed_Public::get_instance()->render_feed(array('limit' => $limit)); ?>
+        </body>
+        </html>
+        <?php
+        exit;
     }
 
     /**
@@ -516,36 +547,34 @@ class Instagram_Feed_Admin
         printf(
             '<div class="notice notice-error"><p><strong>Instagram Feed:</strong> %s <a href="%s">Cambiar el token</a></p></div>',
             esc_html($error),
-            esc_url(admin_url('admin.php?page=instagram-feed'))
+            esc_url(admin_url('admin.php?page=instagram-feed#conexion'))
         );
     }
 
     /**
-     * Probar conexión con Instagram
+     * Probar conexión con Instagram (sin caché)
      */
     public function test_connection()
     {
-        check_ajax_referer('instagram_feed_test_connection', 'nonce', false);
-
-        $api = new Instagram_Feed_API();
-        $profile = $api->get_profile_info();
-
-        if (is_wp_error($profile)) {
-            wp_send_json_error(array(
-                'message' => $profile->get_error_message()
-            ));
+        check_ajax_referer('instagram_feed_test_connection', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(array('message' => 'No tienes permiso.'), 403);
         }
 
-        $message = sprintf(
-            'Conectado como <strong>@%s</strong><br>Tipo de cuenta: %s<br>Total de posts: %d',
-            esc_html($profile['username']),
-            esc_html($profile['account_type']),
-            intval($profile['media_count'])
-        );
+        Instagram_Feed_API::clear_cache();
+        $profile = (new Instagram_Feed_API())->get_profile_info();
+
+        if (is_wp_error($profile)) {
+            wp_send_json_error(array('message' => $profile->get_error_message()));
+        }
 
         wp_send_json_success(array(
-            'message' => $message,
-            'profile' => $profile
+            'message' => sprintf(
+                'Conexión correcta: @%s, cuenta %s, %s publicaciones.',
+                $profile['username'],
+                strtolower($profile['account_type'] ?? ''),
+                number_format_i18n($profile['media_count'] ?? 0)
+            ),
         ));
     }
 }

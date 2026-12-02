@@ -21,6 +21,11 @@ class Instagram_Feed_API
     private $access_token;
 
     /**
+     * Máximo de posts que se piden y guardan en caché; cada feed muestra los que necesita
+     */
+    const MAX_POSTS = 24;
+
+    /**
      * Constructor
      */
     public function __construct($access_token = null)
@@ -44,21 +49,24 @@ class Instagram_Feed_API
             return $cached_profile;
         }
 
-        // Construir URL
-        $url = $this->api_base_url . 'me?fields=id,username,account_type,media_count&access_token=' . $this->access_token;
+        // Campos extra para la cabecera moderna; si la cuenta no los admite, se repite con los básicos
+        $basic_fields = 'id,username,account_type,media_count';
+        foreach (array($basic_fields . ',name,profile_picture_url,followers_count', $basic_fields) as $fields) {
+            $url = $this->api_base_url . 'me?fields=' . $fields . '&access_token=' . $this->access_token;
 
-        // Hacer petición
-        $response = wp_remote_get($url, array(
-            'timeout' => 15,
-        ));
+            $response = wp_remote_get($url, array(
+                'timeout' => 15,
+            ));
 
-        // Verificar errores
-        if (is_wp_error($response)) {
-            return $response;
+            if (is_wp_error($response)) {
+                return $response;
+            }
+
+            $data = json_decode(wp_remote_retrieve_body($response), true);
+            if (!isset($data['error']) || 190 === (int) ($data['error']['code'] ?? 0)) {
+                break;
+            }
         }
-
-        $body = wp_remote_retrieve_body($response);
-        $data = json_decode($body, true);
 
         // Verificar si hay error en la respuesta
         if (isset($data['error'])) {
@@ -85,15 +93,17 @@ class Instagram_Feed_API
             return new WP_Error('no_token', 'No se ha configurado el token de Instagram');
         }
 
+        $limit = max(1, min(self::MAX_POSTS, (int) $limit));
+
         // Intentar obtener desde caché
         $cached_posts = get_transient('instagram_feed_posts');
         if (false !== $cached_posts) {
-            return $cached_posts;
+            return array_slice($cached_posts, 0, $limit);
         }
 
         // Construir URL
         $fields = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp';
-        $url = $this->api_base_url . 'me/media?fields=' . $fields . '&limit=' . $limit . '&access_token=' . $this->access_token;
+        $url = $this->api_base_url . 'me/media?fields=' . $fields . '&limit=' . self::MAX_POSTS . '&access_token=' . $this->access_token;
 
         // Hacer petición
         $response = wp_remote_get($url, array(
@@ -120,7 +130,7 @@ class Instagram_Feed_API
         // Guardar en caché por 2 horas (optimizado para reducir llamadas API)
         if (isset($data['data'])) {
             set_transient('instagram_feed_posts', $data['data'], 2 * HOUR_IN_SECONDS);
-            return $data['data'];
+            return array_slice($data['data'], 0, $limit);
         }
 
         return array();
@@ -189,10 +199,13 @@ class Instagram_Feed_API
             return;
         }
 
+        update_option('instagram_feed_last_check', time());
+
         $refreshed = $api->refresh_token();
         if (!is_wp_error($refreshed)) {
             update_option('instagram_feed_token', $refreshed['access_token']);
             update_option('instagram_feed_token_expires', time() + (int) ($refreshed['expires_in'] ?? 0));
+            update_option('instagram_feed_token_refreshed', time());
             self::set_token_error('');
             return;
         }
@@ -256,6 +269,7 @@ class Instagram_Feed_API
     public static function token_changed()
     {
         delete_option('instagram_feed_token_expires');
+        delete_option('instagram_feed_token_refreshed');
         update_option('instagram_feed_token_error', '');
     }
 
