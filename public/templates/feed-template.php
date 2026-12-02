@@ -23,6 +23,8 @@ $text_color = get_option('instagram_feed_text_color', '#333333');
 $display_mode = get_option('instagram_feed_display_mode', 'grid');
 $show_header = get_option('instagram_feed_show_header', true);
 $style = get_option('instagram_feed_style', 'classic');
+$hover_effect = get_option('instagram_feed_hover_effect', true);
+$show_more_button = get_option('instagram_feed_show_more_button', true);
 
 // URL del perfil de Instagram desde la API
 $profile_url = isset($profile['link']) ? $profile['link'] : 'https://www.instagram.com/' . $profile['username'] . '/';
@@ -81,7 +83,7 @@ if ($display_mode === 'carousel') {
     }
 </style>
 
-<div class="instagram-feed-container instagram-feed-<?php echo esc_attr($display_mode); ?> instagram-feed-style-<?php echo esc_attr($style); ?>">
+<div class="instagram-feed-container instagram-feed-<?php echo esc_attr($display_mode); ?> instagram-feed-style-<?php echo esc_attr($style); ?><?php echo $hover_effect ? '' : ' instagram-feed-no-hover'; ?>">
     <?php if ($show_header && $style === 'modern'): ?>
         <!-- Header del perfil (moderno) -->
         <div class="instagram-feed-header">
@@ -175,7 +177,7 @@ if ($display_mode === 'carousel') {
         <?php endif; ?>
     </div>
 
-    <?php if ($style === 'modern'): ?>
+    <?php if ($style === 'modern' && $show_more_button): ?>
         <div class="instagram-feed-footer">
             <a class="instagram-more-btn" href="<?php echo esc_url($profile_url); ?>" target="_blank" rel="noopener noreferrer">
                 <?php echo $icon_svg['instagram']; ?> Ver más en Instagram

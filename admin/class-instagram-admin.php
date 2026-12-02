@@ -50,6 +50,8 @@ class Instagram_Feed_Admin
             'display_mode' => array('grid', array($this, 'sanitize_display_mode')),
             'limit' => array(9, array($this, 'sanitize_limit')),
             'show_header' => array(true, 'rest_sanitize_boolean'),
+            'hover_effect' => array(true, 'rest_sanitize_boolean'),
+            'show_more_button' => array(true, 'rest_sanitize_boolean'),
             'text_color' => array('#333333', 'sanitize_hex_color'),
             'overlay_color' => array('#000000', 'sanitize_hex_color'),
             'overlay_opacity' => array(0.8, array($this, 'sanitize_opacity')),
@@ -199,7 +201,7 @@ class Instagram_Feed_Admin
 
         foreach ($this->design_fields() as $name => $field) {
             $key = 'instagram_feed_' . $name;
-            if ('show_header' === $name) {
+            if (is_bool($field[0])) { // casilla: si no viene en el POST, está desmarcada
                 $value = isset($_POST[$key]);
             } else {
                 $value = $this->sanitize_field($name, isset($_POST[$key]) ? $_POST[$key] : $field[0]);
@@ -408,13 +410,23 @@ class Instagram_Feed_Admin
                                 <input type="checkbox" class="igf-switch" id="instagram_feed_show_header" name="instagram_feed_show_header"
                                     value="1" <?php checked((bool) $f['show_header']); ?> />
                             </div>
+                            <div class="igf-row">
+                                <label for="instagram_feed_hover_effect">Efecto al pasar el ratón</label>
+                                <input type="checkbox" class="igf-switch" id="instagram_feed_hover_effect" name="instagram_feed_hover_effect"
+                                    value="1" <?php checked((bool) $f['hover_effect']); ?> />
+                            </div>
+                            <div class="igf-row igf-modern-only">
+                                <label for="instagram_feed_show_more_button">Botón «Ver más en Instagram»</label>
+                                <input type="checkbox" class="igf-switch" id="instagram_feed_show_more_button" name="instagram_feed_show_more_button"
+                                    value="1" <?php checked((bool) $f['show_more_button']); ?> />
+                            </div>
 
                             <h3 class="igf-group">Colores y forma</h3>
                             <div class="igf-row">
                                 <label for="instagram_feed_text_color">Texto de la cabecera</label>
                                 <input type="color" id="instagram_feed_text_color" name="instagram_feed_text_color" value="<?php echo esc_attr($f['text_color']); ?>" />
                             </div>
-                            <div class="igf-row">
+                            <div class="igf-row igf-hover-only">
                                 <label for="instagram_feed_overlay_color">Capa al pasar el ratón</label>
                                 <span class="igf-inline">
                                     <input type="color" id="instagram_feed_overlay_color" name="instagram_feed_overlay_color" value="<?php echo esc_attr($f['overlay_color']); ?>" />
@@ -505,7 +517,7 @@ class Instagram_Feed_Admin
                 continue;
             }
             // 0 en vez de false: pre_option ignora false
-            $value = 'show_header' === $name ? (int) !empty($_GET[$name]) : $this->sanitize_field($name, $_GET[$name]);
+            $value = is_bool($field[0]) ? (int) !empty($_GET[$name]) : $this->sanitize_field($name, $_GET[$name]);
             add_filter('pre_option_instagram_feed_' . $name, function () use ($value) {
                 return $value;
             });
@@ -528,6 +540,7 @@ class Instagram_Feed_Admin
         </head>
         <body>
             <?php echo Instagram_Feed_Public::get_instance()->render_feed(array('limit' => $limit)); ?>
+            <script src="<?php echo esc_url(INSTAGRAM_FEED_PLUGIN_URL . 'public/js/instagram-carousel.js?ver=' . INSTAGRAM_FEED_VERSION); ?>"></script>
         </body>
         </html>
         <?php

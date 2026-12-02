@@ -82,6 +82,11 @@ class Instagram_Feed_Public
             return $this->render_error('No se encontraron posts en esta cuenta de Instagram.');
         }
 
+        // Arrastre del carrusel: solo se carga donde hay un carrusel
+        if ('carousel' === get_option('instagram_feed_display_mode', 'grid')) {
+            wp_enqueue_script('instagram-feed-carousel', INSTAGRAM_FEED_PLUGIN_URL . 'public/js/instagram-carousel.js', array(), INSTAGRAM_FEED_VERSION, true);
+        }
+
         // Renderizar template
         ob_start();
         include INSTAGRAM_FEED_PLUGIN_DIR . 'public/templates/feed-template.php';

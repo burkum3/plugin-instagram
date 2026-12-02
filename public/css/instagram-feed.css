@@ -252,6 +252,31 @@
     aspect-ratio: 1 / 1;
 }
 
+/* Con el script del carrusel: lo mueve JS y se puede arrastrar */
+.instagram-carousel-js .instagram-carousel-track {
+    animation: none;
+}
+
+.instagram-carousel-js .instagram-feed-grid {
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.instagram-carousel-js.is-dragging .instagram-feed-grid,
+.instagram-carousel-js.is-dragging .instagram-post {
+    cursor: grabbing;
+}
+
+.instagram-carousel-js .instagram-post {
+    cursor: grab;
+}
+
+.instagram-carousel-js .instagram-post img {
+    -webkit-user-drag: none;
+}
+
 /* Responsive carousel */
 @media (max-width: 768px) {
     .instagram-feed-carousel .instagram-post {
@@ -470,6 +495,20 @@
     .instagram-feed-style-modern .instagram-overlay-icon {
         align-self: center;
     }
+}
+
+/* Sin efecto al pasar el ratón (opción del panel) */
+.instagram-feed-no-hover .instagram-post-overlay {
+    display: none;
+}
+
+.instagram-feed-container.instagram-feed-no-hover .instagram-post:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+.instagram-feed-container.instagram-feed-no-hover .instagram-post:hover img {
+    transform: none;
 }
 
 /* Movimiento reducido: carrusel quieto, desplazable a mano y sin las copias del bucle */

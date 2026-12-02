@@ -68,6 +68,10 @@ Dos estilos, a elegir en Instagram Feed > Diseño, y los dos en cuadrícula o ca
 - **Clásico:** cabecera en caja con el nombre de usuario; colores de fondo, borde y padding configurables.
 - **Moderno:** cabecera con foto de perfil, publicaciones, seguidores y botón Seguir; texto del post al pasar el ratón y botón «Ver más en Instagram».
 
+El carrusel se mueve solo y se puede arrastrar con el ratón o deslizar con el dedo; se detiene al pasar el ratón por encima.
+
+En los dos se puede quitar el efecto al pasar el ratón, y en el Moderno el botón «Ver más en Instagram».
+
 Los dos usan 3 columnas también en móvil y respetan la opción de «reducir movimiento» del sistema (el carrusel se detiene).
 
 ## ⚙️ Configuración

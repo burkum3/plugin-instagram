@@ -61,12 +61,16 @@
         });
     }
 
-    /* ---------- Ajustes solo del estilo clásico ---------- */
+    /* ---------- Ajustes que solo aplican según estilo o efecto ---------- */
     function syncClassicOnly() {
         var checked = form.querySelector('input[name="instagram_feed_style"]:checked');
         var classic = !checked || checked.value === 'classic';
-        form.querySelectorAll('.igf-classic-only').forEach(function (el) {
-            el.hidden = !classic;
+        var hover = document.getElementById('instagram_feed_hover_effect').checked;
+        var show = { '.igf-classic-only': classic, '.igf-modern-only': !classic, '.igf-hover-only': hover };
+        Object.keys(show).forEach(function (selector) {
+            form.querySelectorAll(selector).forEach(function (el) {
+                el.hidden = !show[selector];
+            });
         });
     }
 
@@ -74,12 +78,15 @@
     function previewUrl() {
         var params = [];
         new FormData(form).forEach(function (value, key) {
-            if (key.indexOf('instagram_feed_') === 0 && ['instagram_feed_token', 'instagram_feed_save', 'instagram_feed_show_header'].indexOf(key) === -1) {
+            var input = form.elements[key];
+            if (key.indexOf('instagram_feed_') === 0 && key !== 'instagram_feed_token' && key !== 'instagram_feed_save' && input.type !== 'checkbox') {
                 params.push(encodeURIComponent(key.replace('instagram_feed_', '')) + '=' + encodeURIComponent(value));
             }
         });
-        // Un checkbox desmarcado no viaja en FormData
-        params.push('show_header=' + (document.getElementById('instagram_feed_show_header').checked ? 1 : 0));
+        // Un checkbox desmarcado no viaja en FormData: se mandan todos como 1/0
+        form.querySelectorAll('input.igf-switch').forEach(function (box) {
+            params.push(encodeURIComponent(box.name.replace('instagram_feed_', '')) + '=' + (box.checked ? 1 : 0));
+        });
         return frame.dataset.src + '&' + params.join('&');
     }
 

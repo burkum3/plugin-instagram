@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Instagram Feed - MDP
  * Description: Muestra un feed de Instagram con los 9 últimos posts usando la API de Instagram Graph
- * Version: 1.2.0
+ * Version: 1.3.0
  * Author: MDP Marketing Digital Pymes
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Definir constantes del plugin
-define('INSTAGRAM_FEED_VERSION', '1.2.0');
+define('INSTAGRAM_FEED_VERSION', '1.3.0');
 define('INSTAGRAM_FEED_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('INSTAGRAM_FEED_PLUGIN_URL', plugin_dir_url(__FILE__));
 

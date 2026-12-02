@@ -4,6 +4,11 @@
     max-width: 1200px;
 }
 
+/* hidden debe ganar a los display: flex/grid de abajo */
+.igf-admin [hidden] {
+    display: none !important;
+}
+
 .igf-admin h1 {
     margin-bottom: 16px;
 }
