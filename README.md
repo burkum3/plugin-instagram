@@ -35,7 +35,8 @@ Para usar este plugin necesitas un token de acceso de Instagram Graph API:
 ### Importante sobre el Token
 
 - Los tokens de Instagram tienen una duración de **60 días**
-- Deberás renovar el token periódicamente
+- El plugin lo renueva solo cada día (WP-Cron), así que no caduca mientras la web tenga visitas
+- Si el token deja de funcionar o va a caducar sin poder renovarse, aparece un aviso en el escritorio y se envía un email al administrador de la web
 - Puedes usar el botón "Probar Conexión" para verificar que el token funciona correctamente
 
 ## 📝 Uso

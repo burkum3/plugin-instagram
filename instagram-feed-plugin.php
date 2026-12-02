@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Instagram Feed - MDP
  * Description: Muestra un feed de Instagram con los 9 últimos posts usando la API de Instagram Graph
- * Version: 1.0.1
+ * Version: 1.1.0
  * Author: MDP Marketing Digital Pymes
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Definir constantes del plugin
-define('INSTAGRAM_FEED_VERSION', '1.0.1');
+define('INSTAGRAM_FEED_VERSION', '1.1.0');
 define('INSTAGRAM_FEED_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('INSTAGRAM_FEED_PLUGIN_URL', plugin_dir_url(__FILE__));
 
@@ -72,7 +72,16 @@ class Instagram_Feed_Plugin {
         
         // Desactivación del plugin
         register_deactivation_hook(__FILE__, array($this, 'deactivate'));
-        
+
+        // Renovación diaria del token. Se programa en init porque las actualizaciones no ejecutan la activación
+        add_action('instagram_feed_daily_check', array('Instagram_Feed_API', 'daily_check'));
+        add_action('init', function () {
+            if (!wp_next_scheduled('instagram_feed_daily_check')) {
+                wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'instagram_feed_daily_check');
+            }
+        });
+        add_action('update_option_instagram_feed_token', array('Instagram_Feed_API', 'token_changed'));
+
         // Inicializar admin
         if (is_admin()) {
             Instagram_Feed_Admin::get_instance();
@@ -100,6 +109,8 @@ class Instagram_Feed_Plugin {
      * Desactivación del plugin
      */
     public function deactivate() {
+        wp_clear_scheduled_hook('instagram_feed_daily_check');
+
         // Limpiar transients
         delete_transient('instagram_feed_profile');
         delete_transient('instagram_feed_posts');

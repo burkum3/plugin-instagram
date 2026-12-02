@@ -35,6 +35,7 @@ class Instagram_Feed_Admin
         add_action('admin_init', array($this, 'register_settings'));
         add_action('admin_enqueue_scripts', array($this, 'enqueue_styles'));
         add_action('wp_ajax_instagram_feed_test_connection', array($this, 'test_connection'));
+        add_action('admin_notices', array($this, 'token_notice'));
     }
 
     /**
@@ -500,6 +501,23 @@ class Instagram_Feed_Admin
             });
         </script>
         <?php
+    }
+
+    /**
+     * Aviso en todo el admin cuando el token no funciona o va a caducar
+     */
+    public function token_notice()
+    {
+        $error = get_option('instagram_feed_token_error', '');
+        if ('' === $error || !current_user_can('manage_options')) {
+            return;
+        }
+
+        printf(
+            '<div class="notice notice-error"><p><strong>Instagram Feed:</strong> %s <a href="%s">Cambiar el token</a></p></div>',
+            esc_html($error),
+            esc_url(admin_url('admin.php?page=instagram-feed'))
+        );
     }
 
     /**
