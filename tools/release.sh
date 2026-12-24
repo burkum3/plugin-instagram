@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publica una versión del plugin en GitHub Releases, de donde la descargan las webs.
+# Publica una versión del plugin en GitHub Releases, de donde la recoge el panel MDP Licencias.
 #
 # Uso (desde main, sin cambios pendientes):  bash tools/release.sh 1.0.2 "Notas de la versión"
 #
@@ -23,4 +23,4 @@ git archive --format=zip -o dist/plugin-instagram.zip --prefix=plugin-instagram/
 git tag "v$V"
 git push -q origin main "v$V"
 gh release create "v$V" dist/plugin-instagram.zip --title "v$V" --notes "${NOTES:-Versión $V}"
-echo "Publicada v$V. Las webs la verán en Escritorio > Actualizaciones (WordPress comprueba cada 12 h)."
+echo "Publicada v$V. El panel MDP Licencias la recogerá en una hora; hay que confirmarla allí."

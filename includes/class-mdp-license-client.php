@@ -12,6 +12,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+// Varios plugins de la misma web comparten la primera copia que se carga. Si cambia este código, cambiar el nombre
+// de la clase (MDP_License_Client_2...) aquí y en cada plugin que lo actualice, para que no use una copia antigua
 if (!class_exists('MDP_License_Client')) {
     class MDP_License_Client
     {

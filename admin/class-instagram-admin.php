@@ -493,6 +493,7 @@ class Instagram_Feed_Admin
                         <li>Máximo <?php echo esc_html(Instagram_Feed_API::MAX_POSTS); ?> posts por feed.</li>
                         <?php if (INSTAGRAM_FEED_LICENSE_URL) : ?>
                             <li>El feed solo se muestra si MDP ha autorizado esta web. La licencia se comprueba cada hora. Se envían a MDP el dominio de esta web, la versión del plugin y una clave aleatoria. No se envían el token ni datos de los visitantes. MDP puede fijar una fecha de fin o revocar la licencia.</li>
+                            <li>La licencia cubre el uso y las actualizaciones del plugin. La conexión entre Instagram y la web depende de un token de acceso que gestiona Meta y que esta puede revocar en cualquier momento, por causas ajenas a la licencia y a nuestro servicio. Si esto ocurre, el feed dejará de actualizarse hasta que se vuelva a conectar la cuenta.</li>
                         <?php endif; ?>
                     </ul>
                 </section>
