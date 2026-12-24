@@ -3,8 +3,9 @@
  * Cliente de MDP Licencias. Se copia tal cual en cada plugin.
  *
  * El plugin solo funciona si esta web está aprobada en el panel.
- * Envía al panel una vez al día (cada hora mientras no esté activa) el dominio, la versión del plugin
- * y una clave aleatoria de esta web. Si el panel no responde, se mantiene el último estado recibido.
+ * Envía al panel cada hora el dominio, la versión del plugin y una clave aleatoria de esta web.
+ * Si el panel no responde, se mantiene el último estado recibido.
+ * El panel también avisa a la web de cada cambio, firmado con esa clave, para que se aplique al momento.
  */
 
 if (!defined('ABSPATH')) {
@@ -39,6 +40,7 @@ if (!class_exists('MDP_License_Client')) {
                 wp_clear_scheduled_hook($hook);
             });
             add_action('admin_init', array($this, 'check_if_due'));
+            add_action('rest_api_init', array($this, 'register_route'));
             add_action('admin_notices', array($this, 'notice'));
             // Solo actúa en plugins con la cabecera "Update URI" apuntando al panel
             add_filter('update_plugins_' . wp_parse_url($panel, PHP_URL_HOST), array($this, 'update'), 10, 3);
@@ -51,6 +53,7 @@ if (!class_exists('MDP_License_Client')) {
                 'status' => 'pending',
                 'expires' => '',
                 'checked' => 0,
+                'shown' => false,
             ));
         }
 
@@ -91,21 +94,82 @@ if (!class_exists('MDP_License_Client')) {
                 || !preg_match('/^(\d{4}-\d\d-\d\d)?$/D', $data['expires'] ?? '-')) {
                 return null;
             }
-            $state['status'] = $data['status'];
-            $state['expires'] = $data['expires'];
-            update_option($this->option, $state);
+            $this->apply($data['status'], $data['expires']);
             return $data;
         }
 
+        private function apply($status, $expires)
+        {
+            update_option($this->option, array_merge($this->state(), array('status' => $status, 'expires' => $expires)));
+            $this->purge_if_changed();
+        }
+
+        public function register_route()
+        {
+            // Pública: la llama el panel sin usuario. La firma se comprueba en push()
+            register_rest_route('mdp-license/v1', '/push/' . $this->slug, array(
+                'methods' => 'POST',
+                'callback' => array($this, 'push'),
+                'permission_callback' => '__return_true',
+                'args' => array(
+                    'status' => array('type' => 'string', 'required' => true, 'enum' => array('active', 'pending', 'revoked')),
+                    'expires' => array('type' => 'string', 'required' => true, 'pattern' => '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'),
+                    'time' => array('type' => 'integer', 'required' => true),
+                    'sig' => array('type' => 'string', 'required' => true),
+                ),
+            ));
+        }
+
         /**
-         * Cada día si está activa; cada hora si no, para que una aprobación se note pronto
+         * Cambio enviado por el panel
+         */
+        public function push($request)
+        {
+            $key = $this->state()['key'];
+            $sig = hash_hmac('sha256', implode('|', array($this->slug, $request['status'], $request['expires'], $request['time'])), hash('sha256', $key));
+            if ('' === $key || !hash_equals($sig, $request['sig']) || abs(time() - $request['time']) > 5 * MINUTE_IN_SECONDS) {
+                return new WP_Error('forbidden', 'Firma no válida.', array('status' => 403));
+            }
+            $this->apply($request['status'], $request['expires']);
+            return array('applied' => true);
+        }
+
+        /**
+         * Las páginas en caché seguirían mostrando (u ocultando) el plugin
+         */
+        private function purge_if_changed()
+        {
+            $state = $this->state();
+            $active = $this->is_active();
+            if ($active === $state['shown']) {
+                return;
+            }
+            $state['shown'] = $active;
+            update_option($this->option, $state);
+
+            do_action('litespeed_purge_all');
+            do_action('cache_enabler_clear_complete_cache');
+            do_action('breeze_clear_all_cache');
+            foreach (array('rocket_clean_domain', 'w3tc_flush_all', 'wp_cache_clear_cache', 'wpfc_clear_all_cache', 'sg_cachepress_purge_cache') as $purge) {
+                if (function_exists($purge)) {
+                    $purge();
+                }
+            }
+        }
+
+        /**
+         * Respaldo por si no llega un aviso del panel
          */
         public function check_if_due()
         {
-            $wait = $this->is_active() ? DAY_IN_SECONDS : HOUR_IN_SECONDS - MINUTE_IN_SECONDS;
-            if (!wp_doing_ajax() && $this->state()['checked'] <= time() - $wait) {
+            if (wp_doing_ajax()) {
+                return;
+            }
+            if ($this->state()['checked'] <= time() - HOUR_IN_SECONDS + MINUTE_IN_SECONDS) {
                 $this->check();
             }
+            // La caducidad llega por fecha, sin aviso del panel
+            $this->purge_if_changed();
         }
 
         public function update($update, $plugin_data, $plugin_file)

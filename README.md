@@ -98,7 +98,7 @@ Esto reduce las llamadas a la API y mejora el rendimiento.
 
 ## 🔐 Licencias
 
-El feed solo se muestra en las webs autorizadas en el panel MDP Licencias (`INSTAGRAM_FEED_LICENSE_URL`). El plugin le envía cada día, o cada hora si la web no está activa, el dominio, la versión y una clave aleatoria. Si la licencia falta, se revoca o caduca, el feed no se muestra y el administrador ve un aviso. Si el panel no responde, se mantiene el último estado.
+El feed solo se muestra en las webs autorizadas en el panel MDP Licencias (`INSTAGRAM_FEED_LICENSE_URL`). El plugin le envía cada hora el dominio, la versión y una clave aleatoria, y el panel avisa a la web de cada cambio para que se aplique al momento. Si la licencia falta, se revoca o caduca, el feed no se muestra y el administrador ve un aviso. Si el panel no responde, se mantiene el último estado.
 
 ## 🛠️ Estructura de Archivos
 
