@@ -71,17 +71,15 @@ class Instagram_Feed_Public
 
         // Obtener datos de Instagram
         $api = new Instagram_Feed_API($token);
-        $profile = $api->get_profile_info();
-        $posts = $api->get_recent_posts($atts['limit']);
+        $feed = $api->get_feed($atts['limit']);
 
         // Verificar errores
-        if (is_wp_error($profile)) {
-            return $this->render_error('Error al obtener información del perfil: ' . $profile->get_error_message());
+        if (is_wp_error($feed)) {
+            return $this->render_error('Error al conectar con Instagram: ' . $feed->get_error_message());
         }
 
-        if (is_wp_error($posts)) {
-            return $this->render_error('Error al obtener posts: ' . $posts->get_error_message());
-        }
+        $profile = $feed['profile'];
+        $posts = $feed['posts'];
 
         if (empty($posts)) {
             return $this->render_error('No se encontraron posts en esta cuenta de Instagram.');

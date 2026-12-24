@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Instagram Feed - MDP
  * Description: Muestra un feed de Instagram con los 9 últimos posts usando la API de Instagram Graph
- * Version: 1.5.0
+ * Version: 1.5.1
  * Author: MDP Marketing Digital Pymes
  * Update URI: https://control.pramos.es/plugin-instagram
  * License: GPL v2 or later
@@ -16,7 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Definir constantes del plugin
-define('INSTAGRAM_FEED_VERSION', '1.5.0');
+define('INSTAGRAM_FEED_VERSION', '1.5.1');
 define('INSTAGRAM_FEED_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('INSTAGRAM_FEED_PLUGIN_URL', plugin_dir_url(__FILE__));
 // Web con el panel MDP Licencias: autoriza cada web y reparte las actualizaciones. Debe coincidir con "Update URI"
@@ -116,9 +116,7 @@ class Instagram_Feed_Plugin {
             add_option('instagram_feed_token', '');
         }
         
-        // Limpiar caché
-        delete_transient('instagram_feed_profile');
-        delete_transient('instagram_feed_posts');
+        Instagram_Feed_API::clear_cache();
     }
     
     /**
@@ -127,9 +125,7 @@ class Instagram_Feed_Plugin {
     public function deactivate() {
         wp_clear_scheduled_hook('instagram_feed_daily_check');
 
-        // Limpiar transients
-        delete_transient('instagram_feed_profile');
-        delete_transient('instagram_feed_posts');
+        Instagram_Feed_API::clear_cache();
     }
 }
 

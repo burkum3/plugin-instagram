@@ -77,6 +77,11 @@ class Instagram_Feed_API
             );
         }
 
+        // Respuesta sin datos (p. ej. una página de error): no guardarla en caché
+        if (empty($data['username'])) {
+            return new WP_Error('api_error', 'Respuesta no válida de Instagram');
+        }
+
         // Guardar en caché por 6 horas (el perfil cambia raramente)
         set_transient('instagram_feed_profile', $data, 6 * HOUR_IN_SECONDS);
 
@@ -127,13 +132,41 @@ class Instagram_Feed_API
             );
         }
 
-        // Guardar en caché por 2 horas (optimizado para reducir llamadas API)
-        if (isset($data['data'])) {
-            set_transient('instagram_feed_posts', $data['data'], 2 * HOUR_IN_SECONDS);
-            return array_slice($data['data'], 0, $limit);
+        if (!isset($data['data'])) {
+            return new WP_Error('api_error', 'Respuesta no válida de Instagram');
         }
 
-        return array();
+        // Guardar en caché por 2 horas (optimizado para reducir llamadas API)
+        set_transient('instagram_feed_posts', $data['data'], 2 * HOUR_IN_SECONDS);
+        return array_slice($data['data'], 0, $limit);
+    }
+
+    /**
+     * Perfil y posts para la web. Si Instagram falla (token revocado, sin conexión...), devuelve
+     * los últimos que se obtuvieron; WP_Error solo si nunca se obtuvo ninguno.
+     */
+    public function get_feed($limit)
+    {
+        $backup = get_option('instagram_feed_backup');
+        $feed = $backup;
+
+        // Tras un fallo se esperan 15 minutos, para no retrasar cada visita con otra llamada fallida
+        if (!$backup || !get_transient('instagram_feed_retry')) {
+            $profile = $this->get_profile_info();
+            $posts = is_wp_error($profile) ? $profile : $this->get_recent_posts(self::MAX_POSTS);
+
+            if (!is_wp_error($posts)) {
+                $feed = array('profile' => $profile, 'posts' => $posts);
+                update_option('instagram_feed_backup', $feed, false);
+            } elseif ($backup) {
+                set_transient('instagram_feed_retry', 1, 15 * MINUTE_IN_SECONDS);
+            } else {
+                return $posts;
+            }
+        }
+
+        $feed['posts'] = array_slice($feed['posts'], 0, max(1, min(self::MAX_POSTS, (int) $limit)));
+        return $feed;
     }
 
     /**
@@ -280,5 +313,6 @@ class Instagram_Feed_API
     {
         delete_transient('instagram_feed_profile');
         delete_transient('instagram_feed_posts');
+        delete_transient('instagram_feed_retry');
     }
 }

@@ -94,6 +94,8 @@ El plugin utiliza el sistema de transients de WordPress para cachear:
 
 Al guardar cambios en el panel se vacía la caché.
 
+Si Instagram deja de responder o el token se revoca, se siguen mostrando las últimas publicaciones obtenidas y se reintenta cada 15 minutos. Las imágenes están en los servidores de Instagram y sus enlaces caducan, así que pueden dejar de cargar con los días.
+
 Esto reduce las llamadas a la API y mejora el rendimiento.
 
 ## 🔐 Licencias
