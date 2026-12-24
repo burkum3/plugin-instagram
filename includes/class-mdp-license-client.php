@@ -2,8 +2,9 @@
 /**
  * Cliente de MDP Licencias. Se copia tal cual en cada plugin.
  *
- * Envía al panel una vez al día el dominio, la versión del plugin y una clave aleatoria de esta web.
- * Si el panel no responde, se mantiene el último estado recibido.
+ * El plugin solo funciona si esta web está aprobada en el panel.
+ * Envía al panel una vez al día (cada hora mientras no esté activa) el dominio, la versión del plugin
+ * y una clave aleatoria de esta web. Si el panel no responde, se mantiene el último estado recibido.
  */
 
 if (!defined('ABSPATH')) {
@@ -28,16 +29,16 @@ if (!class_exists('MDP_License_Client')) {
             $this->option = 'mdp_license_' . $slug;
 
             $hook = 'mdp_license_check_' . $slug;
-            add_action($hook, array($this, 'check'));
+            add_action($hook, array($this, 'check_if_due'));
             add_action('init', function () use ($hook) {
                 if (!wp_next_scheduled($hook)) {
-                    wp_schedule_event(time(), 'daily', $hook);
+                    wp_schedule_event(time(), 'hourly', $hook);
                 }
             });
             register_deactivation_hook($file, function () use ($hook) {
                 wp_clear_scheduled_hook($hook);
             });
-            add_action('admin_init', array($this, 'recheck_if_blocked'));
+            add_action('admin_init', array($this, 'check_if_due'));
             add_action('admin_notices', array($this, 'notice'));
             // Solo actúa en plugins con la cabecera "Update URI" apuntando al panel
             add_filter('update_plugins_' . wp_parse_url($panel, PHP_URL_HOST), array($this, 'update'), 10, 3);
@@ -47,7 +48,7 @@ if (!class_exists('MDP_License_Client')) {
         {
             return wp_parse_args(get_option($this->option, array()), array(
                 'key' => '',
-                'status' => 'active',
+                'status' => 'pending',
                 'expires' => '',
                 'checked' => 0,
             ));
@@ -56,7 +57,7 @@ if (!class_exists('MDP_License_Client')) {
         public function is_active()
         {
             $state = $this->state();
-            return 'revoked' !== $state['status'] && ('' === $state['expires'] || wp_date('Y-m-d') <= $state['expires']);
+            return 'active' === $state['status'] && ('' === $state['expires'] || wp_date('Y-m-d') <= $state['expires']);
         }
 
         /**
@@ -86,7 +87,7 @@ if (!class_exists('MDP_License_Client')) {
                 return null;
             }
             $data = json_decode(wp_remote_retrieve_body($response), true);
-            if (!is_array($data) || !in_array($data['status'] ?? '', array('active', 'revoked'), true)
+            if (!is_array($data) || !in_array($data['status'] ?? '', array('active', 'pending', 'revoked'), true)
                 || !preg_match('/^(\d{4}-\d\d-\d\d)?$/D', $data['expires'] ?? '-')) {
                 return null;
             }
@@ -97,11 +98,12 @@ if (!class_exists('MDP_License_Client')) {
         }
 
         /**
-         * Para que una reactivación no tarde un día en notarse
+         * Cada día si está activa; cada hora si no, para que una aprobación se note pronto
          */
-        public function recheck_if_blocked()
+        public function check_if_due()
         {
-            if (!wp_doing_ajax() && !$this->is_active() && $this->state()['checked'] < time() - HOUR_IN_SECONDS) {
+            $wait = $this->is_active() ? DAY_IN_SECONDS : HOUR_IN_SECONDS - MINUTE_IN_SECONDS;
+            if (!wp_doing_ajax() && $this->state()['checked'] <= time() - $wait) {
                 $this->check();
             }
         }
@@ -130,6 +132,8 @@ if (!class_exists('MDP_License_Client')) {
                 $text = "la licencia termina el $date. Después de ese día dejará de funcionar.";
             } elseif ('revoked' === $state['status']) {
                 $text = 'la licencia de esta web se ha revocado y el plugin ya no funciona.';
+            } elseif ('pending' === $state['status']) {
+                $text = 'esta web todavía no está autorizada y el plugin no funciona. Se comprueba cada hora.';
             } else {
                 $text = "la licencia terminó el $date y el plugin ya no funciona.";
             }
