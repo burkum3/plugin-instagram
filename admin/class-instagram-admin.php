@@ -491,6 +491,9 @@ class Instagram_Feed_Admin
                         <li>Versión <?php echo esc_html(INSTAGRAM_FEED_VERSION); ?></li>
                         <li>Las publicaciones se actualizan cada 2 horas y el perfil cada 6 horas. Al guardar cambios se actualizan al momento.</li>
                         <li>Máximo <?php echo esc_html(Instagram_Feed_API::MAX_POSTS); ?> posts por feed.</li>
+                        <?php if (INSTAGRAM_FEED_LICENSE_URL) : ?>
+                            <li>Una vez al día se comprueba la licencia en <?php echo esc_html(wp_parse_url(INSTAGRAM_FEED_LICENSE_URL, PHP_URL_HOST)); ?>. Se envían el dominio de esta web, la versión del plugin y una clave aleatoria. No se envían el token ni datos de los visitantes. MDP puede fijar una fecha de fin o revocar la licencia; en ese caso, el feed deja de mostrarse.</li>
+                        <?php endif; ?>
                     </ul>
                 </section>
 

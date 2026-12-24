@@ -96,6 +96,10 @@ Al guardar cambios en el panel se vacía la caché.
 
 Esto reduce las llamadas a la API y mejora el rendimiento.
 
+## 🔐 Licencias
+
+Si `INSTAGRAM_FEED_LICENSE_URL` tiene la dirección de un panel MDP Licencias, el plugin le envía una vez al día el dominio, la versión y una clave aleatoria de la web. Si la licencia se revoca o caduca, el feed deja de mostrarse y el administrador ve un aviso. Si el panel no responde, se mantiene el último estado. Con la constante vacía no se comprueba nada.
+
 ## 🛠️ Estructura de Archivos
 
 ```

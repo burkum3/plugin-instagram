@@ -53,6 +53,11 @@ class Instagram_Feed_Public
      */
     public function render_feed($atts)
     {
+        // Sin licencia no se muestra nada a los visitantes; el administrador ve el aviso en el escritorio
+        if (!Instagram_Feed_Plugin::get_instance()->is_licensed()) {
+            return '';
+        }
+
         // Atributos del shortcode
         $atts = shortcode_atts(array(
             'limit' => get_option('instagram_feed_limit', 9),

@@ -18,6 +18,10 @@ if (!defined('ABSPATH')) {
 define('INSTAGRAM_FEED_VERSION', '1.3.0');
 define('INSTAGRAM_FEED_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('INSTAGRAM_FEED_PLUGIN_URL', plugin_dir_url(__FILE__));
+// Web con el panel MDP Licencias, p. ej. 'https://ejemplo.com'. Vacío = sin control de licencias
+if (!defined('INSTAGRAM_FEED_LICENSE_URL')) {
+    define('INSTAGRAM_FEED_LICENSE_URL', '');
+}
 
 // Actualizaciones automáticas desde las releases del repo público de GitHub (asset plugin-instagram.zip)
 require INSTAGRAM_FEED_PLUGIN_DIR . 'lib/plugin-update-checker/plugin-update-checker.php';
@@ -34,6 +38,11 @@ class Instagram_Feed_Plugin {
      * Instancia única del plugin
      */
     private static $instance = null;
+
+    /**
+     * Cliente de licencias, o null si no hay panel configurado
+     */
+    private $license = null;
     
     /**
      * Obtener instancia única
@@ -61,6 +70,18 @@ class Instagram_Feed_Plugin {
         require_once INSTAGRAM_FEED_PLUGIN_DIR . 'includes/class-instagram-helpers.php';
         require_once INSTAGRAM_FEED_PLUGIN_DIR . 'admin/class-instagram-admin.php';
         require_once INSTAGRAM_FEED_PLUGIN_DIR . 'public/class-instagram-public.php';
+
+        if (INSTAGRAM_FEED_LICENSE_URL) {
+            require_once INSTAGRAM_FEED_PLUGIN_DIR . 'includes/class-mdp-license-client.php';
+            $this->license = new MDP_License_Client(INSTAGRAM_FEED_LICENSE_URL, __FILE__, 'plugin-instagram');
+        }
+    }
+
+    /**
+     * ¿Puede mostrarse el feed en esta web?
+     */
+    public function is_licensed() {
+        return !$this->license || $this->license->is_active();
     }
     
     /**
