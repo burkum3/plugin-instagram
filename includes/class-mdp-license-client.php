@@ -13,9 +13,9 @@ if (!defined('ABSPATH')) {
 }
 
 // Varios plugins de la misma web comparten la primera copia que se carga. Si cambia este código, cambiar el nombre
-// de la clase (MDP_License_Client_2...) aquí y en cada plugin que lo actualice, para que no use una copia antigua
-if (!class_exists('MDP_License_Client')) {
-    class MDP_License_Client
+// de la clase (MDP_License_Client_3...) aquí y en cada plugin que lo actualice, para que no use una copia antigua
+if (!class_exists('MDP_License_Client_2')) {
+    class MDP_License_Client_2
     {
         const WARN_DAYS = 30;
 
@@ -44,6 +44,7 @@ if (!class_exists('MDP_License_Client')) {
             add_action('admin_init', array($this, 'check_if_due'));
             add_action('rest_api_init', array($this, 'register_route'));
             add_action('admin_notices', array($this, 'notice'));
+            add_action('admin_post_mdp_license_check_' . $slug, array($this, 'check_now'));
             // Solo actúa en plugins con la cabecera "Update URI" apuntando al panel
             add_filter('update_plugins_' . wp_parse_url($panel, PHP_URL_HOST), array($this, 'update'), 10, 3);
         }
@@ -56,6 +57,7 @@ if (!class_exists('MDP_License_Client')) {
                 'expires' => '',
                 'checked' => 0,
                 'shown' => false,
+                'error' => '',
             ));
         }
 
@@ -88,21 +90,51 @@ if (!class_exists('MDP_License_Client')) {
                     'key' => $state['key'],
                 ),
             ));
-            if (200 !== wp_remote_retrieve_response_code($response)) {
-                return null;
+            if (is_wp_error($response)) {
+                return $this->failed($response->get_error_message());
+            }
+            $code = wp_remote_retrieve_response_code($response);
+            if (200 !== $code) {
+                // El principio de la página ayuda a saber si responde el panel o un cortafuegos
+                $text = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags(wp_remote_retrieve_body($response))));
+                return $this->failed("respuesta $code. " . wp_html_excerpt($text, 150, '…'));
             }
             $data = json_decode(wp_remote_retrieve_body($response), true);
             if (!is_array($data) || !in_array($data['status'] ?? '', array('active', 'pending', 'revoked'), true)
                 || !preg_match('/^(\d{4}-\d\d-\d\d)?$/D', $data['expires'] ?? '-')) {
-                return null;
+                return $this->failed('la respuesta no es válida.');
             }
             $this->apply($data['status'], $data['expires']);
             return $data;
         }
 
+        /**
+         * Guarda por qué falló la consulta; el estado de la licencia no cambia
+         */
+        private function failed($error)
+        {
+            $error = str_ireplace(wp_parse_url($this->panel, PHP_URL_HOST), 'servidor de licencias', $error);
+            update_option($this->option, array_merge($this->state(), array('error' => $error)));
+            return null;
+        }
+
+        /**
+         * Botón "Comprobar ahora" del aviso
+         */
+        public function check_now()
+        {
+            check_admin_referer('mdp_license_check_' . $this->slug);
+            if (!current_user_can('manage_options')) {
+                wp_die('No tienes permiso.', '', array('response' => 403));
+            }
+            $this->check();
+            wp_safe_redirect(wp_get_referer() ?: admin_url());
+            exit;
+        }
+
         private function apply($status, $expires)
         {
-            update_option($this->option, array_merge($this->state(), array('status' => $status, 'expires' => $expires)));
+            update_option($this->option, array_merge($this->state(), array('status' => $status, 'expires' => $expires, 'error' => '')));
             $this->purge_if_changed();
         }
 
@@ -203,12 +235,17 @@ if (!class_exists('MDP_License_Client')) {
             } else {
                 $text = "la licencia terminó el $date y el plugin ya no funciona.";
             }
+            if ('' !== $state['error']) {
+                $text .= ' No se ha podido conectar con el servidor de licencias: ' . rtrim($state['error'], '. ') . '.';
+            }
             $header = get_file_data($this->file, array('name' => 'Plugin Name'));
+            $action = 'mdp_license_check_' . $this->slug;
             printf(
-                '<div class="notice notice-%s"><p><strong>%s:</strong> %s Contacta con MDP Marketing Digital Pymes.</p></div>',
+                '<div class="notice notice-%s"><p><strong>%s:</strong> %s Contacta con MDP Marketing Digital Pymes. <a href="%s">Comprobar ahora</a></p></div>',
                 $active ? 'warning' : 'error',
                 esc_html($header['name']),
-                esc_html($text)
+                esc_html($text),
+                esc_url(wp_nonce_url(admin_url('admin-post.php?action=' . $action), $action))
             );
         }
     }

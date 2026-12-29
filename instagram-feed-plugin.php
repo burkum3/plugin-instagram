@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Instagram Feed - MDP
  * Description: Muestra un feed de Instagram con los 9 últimos posts usando la API de Instagram Graph
- * Version: 1.5.1
+ * Version: 1.5.2
  * Author: MDP Marketing Digital Pymes
  * Update URI: https://control.pramos.es/plugin-instagram
  * License: GPL v2 or later
@@ -16,7 +16,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Definir constantes del plugin
-define('INSTAGRAM_FEED_VERSION', '1.5.1');
+define('INSTAGRAM_FEED_VERSION', '1.5.2');
 define('INSTAGRAM_FEED_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('INSTAGRAM_FEED_PLUGIN_URL', plugin_dir_url(__FILE__));
 // Web con el panel MDP Licencias: autoriza cada web y reparte las actualizaciones. Debe coincidir con "Update URI"
@@ -68,7 +68,7 @@ class Instagram_Feed_Plugin {
 
         if (INSTAGRAM_FEED_LICENSE_URL) {
             require_once INSTAGRAM_FEED_PLUGIN_DIR . 'includes/class-mdp-license-client.php';
-            $this->license = new MDP_License_Client(INSTAGRAM_FEED_LICENSE_URL, __FILE__, 'plugin-instagram');
+            $this->license = new MDP_License_Client_2(INSTAGRAM_FEED_LICENSE_URL, __FILE__, 'plugin-instagram');
         }
     }
 
